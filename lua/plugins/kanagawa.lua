@@ -19,6 +19,6 @@ return {
     vim.cmd("colorscheme kanagawa")
   end,
   build = function()
-    vim.cmd("KanagawaCompile")
+    vim.fn.delete(vim.fn.stdpath("state") .. "/kanagawa", "rf")
   end,
 }

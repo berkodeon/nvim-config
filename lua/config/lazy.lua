@@ -147,17 +147,36 @@ vim.api.nvim_create_autocmd("TextYankPost", {
 })
 
 -- Bootstrap lazy.nvim
-local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
-if not (vim.uv or vim.loop).fs_stat(lazypath) then
+local uv = vim.uv or vim.loop
+local lazyroot = vim.fn.stdpath("data") .. "/lazy"
+local lazypath = lazyroot .. "/lazy.nvim"
+if not uv.fs_stat(lazypath) then
+  local lock = vim.json.decode(table.concat(vim.fn.readfile(vim.fn.stdpath("config") .. "/lazy-lock.json"), "\n"))
+  assert(type(lock) == "table" and type(lock["lazy.nvim"]) == "table", "Missing lazy.nvim lock entry")
+  local commit = lock["lazy.nvim"].commit
+  assert(type(commit) == "string" and #commit == 40 and commit:match("^[0-9a-f]+$"), "Invalid lazy.nvim lock commit")
+  vim.fn.mkdir(lazyroot, "p")
+  local staging = assert(uv.fs_mkdtemp(lazyroot .. "/lazy.nvim.XXXXXX"))
   local lazyrepo = "https://github.com/folke/lazy.nvim.git"
-  local out = vim.fn.system({ "git", "clone", "--filter=blob:none", "--branch=stable", lazyrepo, lazypath })
-  if vim.v.shell_error ~= 0 then
+  local out = vim.fn.system({ "git", "clone", "--filter=blob:none", "--no-checkout", lazyrepo, staging })
+  if vim.v.shell_error == 0 then
+    out = vim.fn.system({ "git", "-C", staging, "checkout", "--detach", commit })
+  end
+  local installed = false
+  if vim.v.shell_error == 0 then
+    installed, out = uv.fs_rename(staging, lazypath)
+  end
+  if not installed then
+    local interactive = #vim.api.nvim_list_uis() > 0
     vim.api.nvim_echo({
-      { "Failed to clone lazy.nvim:\n", "ErrorMsg" },
+      { "Failed to bootstrap lazy.nvim:\n", "ErrorMsg" },
       { out, "WarningMsg" },
-      { "\nPress any key to exit..." },
+      { interactive and "\nPress any key to exit..." or "", "WarningMsg" },
     }, true, {})
-    vim.fn.getchar()
+    vim.fn.delete(staging, "rf")
+    if interactive then
+      vim.fn.getchar()
+    end
     os.exit(1)
   end
 end

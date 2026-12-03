@@ -2,14 +2,14 @@ return {
   "nvim-treesitter/nvim-treesitter",
   branch = "master",
   lazy = false,
-  build = ":TSUpdate",
+  build = ":TSUpdateSync",
   config = function()
     local configs = require("nvim-treesitter.configs")
 
     configs.setup({
       ensure_installed = { "c", "lua", "vim", "vimdoc", "query", "markdown", "markdown_inline" },
       auto_install = true,
-      sync_install = false,
+      sync_install = #vim.api.nvim_list_uis() == 0,
       highlight = {
         enable = true,
         -- Setting this to true will run `:h syntax` and tree-sitter at the same time.
